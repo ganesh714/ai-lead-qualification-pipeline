@@ -119,6 +119,18 @@ def test_prompt_injection_and_sensitive_and_opt_out(tmp_path):
     assert sens.lead.owner == "human-sales"
     assert sens.outbox_message is None
 
+    # 2b. Explicit human handover phrasing overrides "stop bot" wording
+    hum = pipeline.process_instagram(
+        InstagramLeadPayload(
+            message_id="ig_hum_1",
+            sender_id="s_hum",
+            text="Please stop sending bot replies, connect me to a real human sales manager immediately.",
+        )
+    )
+    assert hum.lead.status == LeadStatus.HANDED_OVER
+    assert hum.scoring is not None
+    assert hum.scoring.routing_action == RoutingAction.HUMAN_HANDOVER
+
     # 3. Opt-out stops future automated messages
     opt = pipeline.process_instagram(
         InstagramLeadPayload(
@@ -273,3 +285,16 @@ def test_fastapi_endpoints_end_to_end(tmp_path, monkeypatch):
     assert no_reply.status_code == 200
     assert client.post(f"/leads/{lead_id}/opt-out").json()["opted_out"] is True
     assert len(client.get("/audit-logs").json()) >= 1
+
+
+def test_api_key_round_robin_rotation():
+    settings = Settings(
+        gemini_api_key="key_a",
+        gemini_api_keys_raw="key_a, key_b, key_c, key_a",
+    )
+    assert settings.api_keys == ("key_a", "key_b", "key_c")
+
+    extractor = GeminiLeadExtractor(settings)
+    extractor._clients = ["client_a", "client_b", "client_c"]
+    picks = [extractor._get_client() for _ in range(5)]
+    assert picks == ["client_a", "client_b", "client_c", "client_a", "client_b"]

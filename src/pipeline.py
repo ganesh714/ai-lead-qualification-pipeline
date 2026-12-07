@@ -370,6 +370,10 @@ class LeadPipeline:
             raise KeyError(f"Lead '{lead_id}' not found.")
         if not lead.extracted_fields:
             raise ValueError(f"Lead '{lead_id}' has no extracted fields to rescore.")
+        if lead.status in {LeadStatus.CLOSED, LeadStatus.OPTED_OUT, LeadStatus.HANDED_OVER}:
+            raise ValueError(
+                f"Cannot mark no-reply when lead status is '{lead.status.value}'."
+            )
 
         dummy_normalized = NormalizedLead(
             source=lead.source,

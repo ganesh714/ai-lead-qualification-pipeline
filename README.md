@@ -8,8 +8,8 @@ An end-to-end, reliable agentic workflow for a technology-services business to *
 
 ## Status
 
-- **Current Phase:** Step 3 complete — End-to-end pipeline, Gemini structured extractor with retry/repair, SQLite CRM (dedup, idempotency, outbox, audit log, DLQ), PII masking, guardrails, and FastAPI webhook API verified (16/16 tests passing).
-- **Upcoming:** Step 4 (30+ synthetic lead evaluation harness, 2-prompt comparison, confusion matrix, and failure analysis).
+- **Current Phase:** Step 4 complete — 36-event synthetic evaluation harness executed live against `gemini-2.5-flash` (`v2`: 100.0% score accuracy, 100.0% Hot-lead recall, 100.0% routing correctness, 92.4% field accuracy, 0 fallbacks).
+- **Upcoming:** Step 5 (Lightweight Web Dashboard + remaining deliverables: Workflow Diagram, Prompt Pack, Mini PRD, Reflection).
 
 ---
 
@@ -47,8 +47,8 @@ ai-lead-qualification-pipeline/
 │   ├── 05-evaluation-report.md     # Deliverable 5: 30+ lead dataset metrics, comparison & failure analysis
 │   └── 06-reflection.md            # Deliverable 8: Limitations, cost/latency & next steps
 ├── src/                            # FastAPI app, pipeline orchestration, Gemini extractor, SQLite CRM, guardrails
-├── eval/                           # (Planned - Step 4) >=30 synthetic leads dataset & evaluation runner
-└── tests/                          # Automated unit & integration tests (16 tests passing)
+├── eval/                           # 36-event synthetic dataset across 7 categories + repeatable runner
+└── tests/                          # Automated unit, pipeline & evaluation tests (19 tests passing)
 ```
 
 ---
@@ -62,7 +62,7 @@ ai-lead-qualification-pipeline/
 | Scoring Rubric (1-Page) | [docs/02-scoring-rubric.md](docs/02-scoring-rubric.md) | Complete |
 | Prompt Pack (Versioned) | [docs/03-prompt-pack.md](docs/03-prompt-pack.md) | Skeleton |
 | Mini PRD (1–2 Pages) | [docs/04-mini-prd.md](docs/04-mini-prd.md) | Skeleton |
-| Evaluation Report | [docs/05-evaluation-report.md](docs/05-evaluation-report.md) | Skeleton |
+| Evaluation Report | [docs/05-evaluation-report.md](docs/05-evaluation-report.md) | Complete |
 | Reflection (Half Page) | [docs/06-reflection.md](docs/06-reflection.md) | Skeleton |
 
 ---
@@ -83,7 +83,7 @@ ai-lead-qualification-pipeline/
 ```bash
 pip install -r requirements.txt
 copy .env.example .env
-# Add your GEMINI_API_KEY in .env
+# Add GEMINI_API_KEY (or comma-separated GEMINI_API_KEYS for rotation) in .env
 ```
 
 ### 2. Run the Test Suite
@@ -91,7 +91,16 @@ copy .env.example .env
 python -m pytest -v
 ```
 
-### 3. Run the FastAPI Server
+### 3. Run the 36-Lead Evaluation Harness
+```bash
+# Live Gemini evaluation comparing v1 vs v2 prompts
+python -m eval.run_eval --mode live --variants v1 v2
+
+# Offline smoke run (uses deterministic fallback extractor)
+python -m eval.run_eval --mode fallback --variants v1 v2
+```
+
+### 4. Run the FastAPI Server
 ```bash
 uvicorn src.api:app --reload --port 8000
 ```

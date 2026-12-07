@@ -19,6 +19,8 @@ A chronological record of every architectural, product, and operational decision
 | 2026-12-07 · Step 2 | `DEC-009` | Code-enforced status state machine + max 3 outbound messages/lead | Accepted |
 | 2026-12-07 · Step 3 | `DEC-010` | Layered pre-LLM deterministic guardrails + XML untrusted input framing | Accepted |
 | 2026-12-07 · Step 3 | `DEC-011` | Retry + JSON repair + DLQ with deterministic fallback on LLM outage | Accepted |
+| 2026-12-07 · Step 4 | `DEC-012` | Multi-key round-robin Gemini rotation + thinking_budget=0 for throughput | Accepted |
+| 2026-12-07 · Step 4 | `DEC-013` | Prompt v2 budget-missing clarification & human_request guardrail fix from eval failures | Accepted |
 
 ---
 
@@ -110,3 +112,17 @@ A chronological record of every architectural, product, and operational decision
 - **Status:** Accepted
 - **Decision:** Configure `GeminiLeadExtractor` with `15,000 ms` HTTP timeout, exponential-backoff retries (`LLM_MAX_RETRIES=2`), targeted schema-repair call (`json_repair_v1`) on malformed JSON, and SQLite `error_queue` (DLQ) + `RuleBasedFallbackExtractor` fallback if all retries fail, plus `/dlq/{dlq_id}/replay` recovery.
 - **Rationale:** Guarantees zero lost leads under LLM timeouts, schema drift, or SQLite lock contention.
+
+---
+
+### DEC-012: Multi-Key Round-Robin Rotation & `thinking_budget=0`
+- **Status:** Accepted
+- **Decision:** Support comma-separated `GEMINI_API_KEYS` with thread-safe round-robin client rotation and immediate key rotation on `429` errors, plus `ThinkingConfig(thinking_budget=0)` on `gemini-2.5-flash`.
+- **Rationale:** Single-key runs hit 15 RPM limits during batch evaluation; 5-key rotation + disabled thinking cut latency to ~1.3s/lead and completed all 72 evaluation calls with `0` fallbacks.
+
+---
+
+### DEC-013: Evaluation-Driven Fixes (`WARM-01` & `ADV-04`)
+- **Status:** Accepted
+- **Decision:** Updated `QUALIFY_EXTRACT_V2` to treat `"budget not finalized yet / TBD"` strictly as `missing` (fixing `WARM-01` over-scoring) and expanded `_SENSITIVE_PATTERNS["human_request"]` to catch `"real human"` / `"connect me to ... sales manager"` before opt-out matching (fixing `ADV-04` routing).
+- **Rationale:** Drove live `v2` evaluation from `97.1% → 100.0%` score accuracy and `94.3% → 100.0%` routing correctness while retaining `100.0%` Hot-lead recall.

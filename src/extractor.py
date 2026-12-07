@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from dataclasses import dataclass
 from typing import Protocol
@@ -75,24 +76,37 @@ def _build_user_prompt(lead: NormalizedLead, pre_check: PreCheckResult) -> str:
 
 
 class GeminiLeadExtractor:
-    """Calls Gemini structured output API with timeout, retries, and malformed-JSON repair."""
+    """Calls Gemini structured output API with multi-key rotation, timeout, retries, and JSON repair."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
-        self._client = None
+        self._clients: list = []
+        self._key_idx = 0
+        self._lock = threading.Lock()
 
-    def _get_client(self):
-        if self._client is None:
-            if not self.settings.gemini_api_key:
-                raise ExtractionError("GEMINI_API_KEY is not configured.")
+    def _init_clients(self) -> list:
+        if not self._clients:
+            keys = self.settings.api_keys
+            if not keys:
+                raise ExtractionError("GEMINI_API_KEY / GEMINI_API_KEYS is not configured.")
             import google.genai as genai
             from google.genai import types
 
-            self._client = genai.Client(
-                api_key=self.settings.gemini_api_key,
-                http_options=types.HttpOptions(timeout=self.settings.llm_timeout_ms),
-            )
-        return self._client
+            self._clients = [
+                genai.Client(
+                    api_key=key,
+                    http_options=types.HttpOptions(timeout=self.settings.llm_timeout_ms),
+                )
+                for key in keys
+            ]
+        return self._clients
+
+    def _get_client(self):
+        clients = self._init_clients()
+        with self._lock:
+            client = clients[self._key_idx % len(clients)]
+            self._key_idx = (self._key_idx + 1) % len(clients)
+            return client
 
     def _estimate_cost(self, input_tokens: int, output_tokens: int) -> float:
         return round(
@@ -117,6 +131,7 @@ class GeminiLeadExtractor:
                 temperature=0.1,
                 response_mime_type="application/json",
                 response_schema=QualificationExtraction,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
             ),
         )
         raw_text = response.text or ""
@@ -161,7 +176,8 @@ class GeminiLeadExtractor:
 
         start = time.perf_counter()
         last_error: Exception | None = None
-        max_attempts = max(1, self.settings.llm_max_retries + 1)
+        key_count = max(1, len(self.settings.api_keys))
+        max_attempts = max(1, self.settings.llm_max_retries + 1, key_count)
 
         for attempt in range(1, max_attempts + 1):
             try:
@@ -185,7 +201,15 @@ class GeminiLeadExtractor:
             except Exception as exc:  # noqa: BLE001
                 last_error = exc
                 if attempt < max_attempts:
-                    time.sleep(0.5 * attempt)
+                    err_str = str(exc).lower()
+                    if "429" in err_str or "resource_exhausted" in err_str or "quota" in err_str:
+                        # Rotate immediately to the next API key before applying backoff
+                        if key_count > 1 and attempt < key_count:
+                            time.sleep(0.1)
+                        else:
+                            time.sleep(min(15.0, 4.0 * (attempt - key_count + 1)))
+                    else:
+                        time.sleep(0.5 * attempt)
 
         raise ExtractionError(
             f"Gemini extraction failed after {max_attempts} attempts: {last_error}"
@@ -195,19 +219,23 @@ class GeminiLeadExtractor:
 class RuleBasedFallbackExtractor:
     """Deterministic fallback extractor used for offline tests and LLM outage resilience."""
 
+    _NEGATED_URGENT_RE = re.compile(r"\bno\s+(?:urgent|active\s+project|rush)\b", re.I)
     _URGENT_RE = re.compile(r"\b(asap|urgent|this week|this month|immediately|jaldi|turant|next week)\b", re.I)
-    _NEAR_RE = re.compile(r"\b(next month|1-2 months|quarter|soon|next quarter)\b", re.I)
-    _EXPLORE_RE = re.compile(r"\b(just browsing|exploring|someday|maybe later|bas dekh|future)\b", re.I)
+    _NEAR_RE = re.compile(r"\b(next month|\d+(?:-\d+)?\s+months?|few months|quarter|soon|next quarter)\b", re.I)
+    _EXPLORE_RE = re.compile(r"\b(just browsing|exploring|someday|maybe later|bas dekh|future|no urgent|no active project)\b", re.I)
     _BUDGET_CLEAR_RE = re.compile(r"(\$\s?\d[\d,k]*|\b\d+\s?(?:k|l|lac|lakh|lakhs|inr|usd)\b)", re.I)
-    _BUDGET_ROUGH_RE = re.compile(r"\b(flexible|depends|approx|around|quote|kitna)\b", re.I)
-    _DECISION_MAKER_RE = re.compile(r"\b(founder|co-founder|ceo|cto|owner|director|vp|head of)\b", re.I)
-    _INFLUENCER_RE = re.compile(r"\b(manager|lead|marketing|operations|team)\b", re.I)
+    _BUDGET_ROUGH_RE = re.compile(
+        r"\b(budget\s+(?:depends|is\s+flexible|flexible|around|approx)|approx\s+budget|flexible\s+budget|kitna|rough\s+estimates?)\b",
+        re.I,
+    )
+    _DECISION_MAKER_RE = re.compile(r"\b(founder|co-founder|cofounder|ceo|cto|owner|director|vp|head of|we run a)\b", re.I)
+    _INFLUENCER_RE = re.compile(r"\b(marketing manager|project manager|ops manager|product manager)\b", re.I)
     _STUDENT_SPAM_RE = re.compile(
         r"\b(college|university|btech|final year|assignment|homework|internship|job opening|seo backlink|guest post|crypto)\b",
         re.I,
     )
     _IN_SCOPE_RE = re.compile(
-        r"\b(website|web app|mobile app|ai|chatbot|automation|crm|workflow|agent|saas|mvp|dashboard|ecommerce|banwana|banwani)\b",
+        r"\b(website|web app|mobile app|ai|chatbot|automation|crm|workflow|agent|saas|mvp|dashboard|ecommerce|portal|banwana|banwani)\b",
         re.I,
     )
     _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -234,12 +262,12 @@ class RuleBasedFallbackExtractor:
         else:
             need_clarity = "out_of_scope"
 
-        if self._URGENT_RE.search(text):
+        if self._EXPLORE_RE.search(text):
+            timeline_urgency = "exploratory"
+        elif self._URGENT_RE.search(text) and not self._NEGATED_URGENT_RE.search(text):
             timeline_urgency = "immediate"
         elif self._NEAR_RE.search(text):
             timeline_urgency = "near_term"
-        elif self._EXPLORE_RE.search(text):
-            timeline_urgency = "exploratory"
         else:
             timeline_urgency = "missing"
 

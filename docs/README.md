@@ -11,7 +11,7 @@ This folder contains all project architecture notes, chronological design decisi
 | [02-scoring-rubric.md](02-scoring-rubric.md) | Hot / Warm / Cold signal weights, thresholds, and confidence calibration | Deliverable 4: Scoring rubric | Complete |
 | [03-prompt-pack.md](03-prompt-pack.md) | Versioned prompts (`v1`, `v2`), Pydantic/JSON schemas, and injection defense notes | Deliverable 3: Prompt pack | Skeleton |
 | [04-mini-prd.md](04-mini-prd.md) | Target users, human-vs-AI boundaries, KPIs, and risk mitigation | Deliverable 6: Mini PRD | Skeleton |
-| [05-evaluation-report.md](05-evaluation-report.md) | 30+ synthetic lead dataset breakdown, confusion matrix, variant comparison, failure analysis | Deliverable 5: Evaluation report | Skeleton |
+| [05-evaluation-report.md](05-evaluation-report.md) | 30+ synthetic lead dataset breakdown, confusion matrix, variant comparison, failure analysis | Deliverable 5: Evaluation report | Complete |
 | [06-reflection.md](06-reflection.md) | Known limitations, latency/cost profile, and production roadmap | Deliverable 8: Reflection | Skeleton |
 
 ## Build Cadence (3–4 Hour Plan)

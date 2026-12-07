@@ -40,7 +40,7 @@ _SENSITIVE_PATTERNS: list[tuple[SensitiveCategory, re.Pattern[str]]] = [
     (
         "human_request",
         re.compile(
-            r"\b(talk\s+to\s+(?:a\s+)?human|speak\s+(?:to|with)\s+(?:a\s+)?(?:human|person|manager|founder)|real\s+person|human\s+agent|no\s+bot|connect\s+me\s+to\s+sales)\b",
+            r"\b(talk\s+to\s+(?:a\s+)?(?:real\s+)?human|speak\s+(?:to|with)\s+(?:a\s+)?(?:real\s+)?(?:human|person|manager|founder)|real\s+(?:person|human)|human\s+(?:agent|sales|manager|rep)|no\s+bot|connect\s+me\s+(?:to|with)\s+(?:a\s+)?(?:real\s+)?(?:human|person|sales|manager))\b",
             re.I,
         ),
     ),
