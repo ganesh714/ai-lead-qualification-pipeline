@@ -8,8 +8,8 @@ An end-to-end, reliable agentic workflow for a technology-services business to *
 
 ## Status
 
-- **Current Phase:** Step 2 complete — Canonical Pydantic schemas, code-enforced state machine, deterministic scoring rubric, and unit tests implemented.
-- **Upcoming:** Step 3 (Core pipeline: normalization, deduplication, idempotency, Gemini extractor with retry/repair, SQLite CRM, routing, PII masking, DLQ, and FastAPI endpoints).
+- **Current Phase:** Step 3 complete — End-to-end pipeline, Gemini structured extractor with retry/repair, SQLite CRM (dedup, idempotency, outbox, audit log, DLQ), PII masking, guardrails, and FastAPI webhook API verified (16/16 tests passing).
+- **Upcoming:** Step 4 (30+ synthetic lead evaluation harness, 2-prompt comparison, confusion matrix, and failure analysis).
 
 ---
 
@@ -46,9 +46,9 @@ ai-lead-qualification-pipeline/
 │   ├── 04-mini-prd.md              # Deliverable 6: Mini PRD (users, automation vs human, KPIs, risks)
 │   ├── 05-evaluation-report.md     # Deliverable 5: 30+ lead dataset metrics, comparison & failure analysis
 │   └── 06-reflection.md            # Deliverable 8: Limitations, cost/latency & next steps
-├── src/                            # (Planned - Step 3) FastAPI app, pipeline agents, CRM, guardrails
+├── src/                            # FastAPI app, pipeline orchestration, Gemini extractor, SQLite CRM, guardrails
 ├── eval/                           # (Planned - Step 4) >=30 synthetic leads dataset & evaluation runner
-└── tests/                          # (Planned - Step 3/4) Automated tests for reliability & guardrails
+└── tests/                          # Automated unit & integration tests (16 tests passing)
 ```
 
 ---
@@ -79,7 +79,23 @@ ai-lead-qualification-pipeline/
 
 ## Setup & Running
 
-> Setup commands and `.env.example` will be added in **Step 3** once the stack choices in [docs/00-decisions-log.md](docs/00-decisions-log.md) are confirmed.
+### 1. Install Dependencies & Configure Environment
+```bash
+pip install -r requirements.txt
+copy .env.example .env
+# Add your GEMINI_API_KEY in .env
+```
+
+### 2. Run the Test Suite
+```bash
+python -m pytest -v
+```
+
+### 3. Run the FastAPI Server
+```bash
+uvicorn src.api:app --reload --port 8000
+```
+Interactive API docs will be available at `http://127.0.0.1:8000/docs`.
 
 ---
 

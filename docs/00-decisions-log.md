@@ -17,6 +17,8 @@ A chronological record of every architectural, product, and operational decision
 | 2026-12-07 · Step 1 | `DEC-007` | Demo UI: FastAPI + Lightweight Web Dashboard | Accepted |
 | 2026-12-07 · Step 2 | `DEC-008` | Rubric weights (30/25/20/15/10), Hot >= 65, Low-Confidence < 0.60 | Accepted |
 | 2026-12-07 · Step 2 | `DEC-009` | Code-enforced status state machine + max 3 outbound messages/lead | Accepted |
+| 2026-12-07 · Step 3 | `DEC-010` | Layered pre-LLM deterministic guardrails + XML untrusted input framing | Accepted |
+| 2026-12-07 · Step 3 | `DEC-011` | Retry + JSON repair + DLQ with deterministic fallback on LLM outage | Accepted |
 
 ---
 
@@ -94,3 +96,17 @@ A chronological record of every architectural, product, and operational decision
 - **Status:** Accepted
 - **Decision:** Implement `ALLOWED_TRANSITIONS` in `src/state_machine.py` with `Opted-out` as a terminal state and a hard cap of `3` automated outbound messages per lead (`max_automated_messages=3`), plus max `2` clarifying questions per extraction via Pydantic validation.
 - **Rationale:** Satisfies mandatory requirements 4.1 & 4.2 deterministically in code rather than relying on LLM instruction adherence.
+
+---
+
+### DEC-010: Pre-LLM Deterministic Guardrails & Untrusted Message Isolation
+- **Status:** Accepted
+- **Decision:** Run `run_pre_llm_guardrails()` before calling Gemini to detect opt-outs (`STOP`, `unsubscribe`, `band karo`), immediate sensitive triggers (legal threats, abuse, complaints, explicit human requests), and prompt-injection patterns, while wrapping lead text in `<untrusted_lead_message>` delimiters. Reconcile deterministic flags post-LLM so LLM errors cannot clear a safety trigger.
+- **Rationale:** Sensitive and opt-out leads never wait on LLM latency or risk unwanted automated outreach.
+
+---
+
+### DEC-011: Retry, JSON Repair, DLQ & Fallback Resilience
+- **Status:** Accepted
+- **Decision:** Configure `GeminiLeadExtractor` with `15,000 ms` HTTP timeout, exponential-backoff retries (`LLM_MAX_RETRIES=2`), targeted schema-repair call (`json_repair_v1`) on malformed JSON, and SQLite `error_queue` (DLQ) + `RuleBasedFallbackExtractor` fallback if all retries fail, plus `/dlq/{dlq_id}/replay` recovery.
+- **Rationale:** Guarantees zero lost leads under LLM timeouts, schema drift, or SQLite lock contention.
