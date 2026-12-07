@@ -5,6 +5,7 @@ __pycache__/
 venv/
 .env
 data/*.db
+data/*.db-*
 data/*.sqlite*
 eval/results/
 .DS_Store
