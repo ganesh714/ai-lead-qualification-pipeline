@@ -279,10 +279,14 @@ def test_fastapi_endpoints_end_to_end(tmp_path, monkeypatch):
     body = resp.json()
     lead_id = body["lead_id"]
 
-    # Check lead + no-reply conservative rescoring + opt-out endpoints
+    # Check dashboard, lead, no-reply conservative rescoring, close, and opt-out endpoints
+    dash = client.get("/")
+    assert dash.status_code == 200
+    assert "Prewise Agentic AI Lead Automation" in dash.text
     assert client.get(f"/leads/{lead_id}").status_code == 200
     no_reply = client.post(f"/leads/{lead_id}/no-reply")
     assert no_reply.status_code == 200
+    assert client.post(f"/leads/{lead_id}/close").json()["status"] == "Closed"
     assert client.post(f"/leads/{lead_id}/opt-out").json()["opted_out"] is True
     assert len(client.get("/audit-logs").json()) >= 1
 

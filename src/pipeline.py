@@ -440,6 +440,19 @@ class LeadPipeline:
         self.crm.save_lead(lead)
         return lead
 
+    def close_lead(self, lead_id: str) -> LeadRecord:
+        lead = self.crm.get_lead(lead_id)
+        if not lead:
+            raise KeyError(f"Lead '{lead_id}' not found.")
+        LeadStateMachine.transition(
+            lead,
+            LeadStatus.CLOSED,
+            actor="operator",
+            summary="Lead closed via operator console.",
+        )
+        self.crm.save_lead(lead)
+        return lead
+
     def replay_dlq_item(self, dlq_id: str) -> PipelineOutcome:
         items = self.crm.list_error_queue()
         target = next((item for item in items if item.id == dlq_id), None)

@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse
 
 from src.config import get_settings
 from src.crm import SQLiteCRM
 from src.models import InstagramLeadPayload, LeadStatus, WebsiteLeadPayload
 from src.pipeline import LeadPipeline
+
+_DASHBOARD_PATH = Path(__file__).resolve().parent / "static" / "index.html"
 
 app = FastAPI(
     title="Prewise Agentic AI Lead Automation Pipeline",
@@ -22,6 +27,11 @@ _pipeline = LeadPipeline(crm=_crm, settings=_settings)
 
 def get_pipeline() -> LeadPipeline:
     return _pipeline
+
+
+@app.get("/", response_class=HTMLResponse)
+def dashboard() -> HTMLResponse:
+    return HTMLResponse(content=_DASHBOARD_PATH.read_text(encoding="utf-8"))
 
 
 @app.get("/health")
@@ -78,6 +88,17 @@ def opt_out(lead_id: str) -> dict:
         return updated.model_dump(mode="json")
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/leads/{lead_id}/close")
+def close_lead(lead_id: str) -> dict:
+    try:
+        updated = get_pipeline().close_lead(lead_id)
+        return updated.model_dump(mode="json")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/handovers")

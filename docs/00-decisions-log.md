@@ -21,6 +21,7 @@ A chronological record of every architectural, product, and operational decision
 | 2026-12-07 · Step 3 | `DEC-011` | Retry + JSON repair + DLQ with deterministic fallback on LLM outage | Accepted |
 | 2026-12-07 · Step 4 | `DEC-012` | Multi-key round-robin Gemini rotation + thinking_budget=0 for throughput | Accepted |
 | 2026-12-07 · Step 4 | `DEC-013` | Prompt v2 budget-missing clarification & human_request guardrail fix from eval failures | Accepted |
+| 2026-12-07 · Step 5 | `DEC-014` | Self-contained FastAPI HTML dashboard + complete documentation deliverables | Accepted |
 
 ---
 
@@ -126,3 +127,11 @@ A chronological record of every architectural, product, and operational decision
 - **Status:** Accepted
 - **Decision:** Updated `QUALIFY_EXTRACT_V2` to treat `"budget not finalized yet / TBD"` strictly as `missing` (fixing `WARM-01` over-scoring) and expanded `_SENSITIVE_PATTERNS["human_request"]` to catch `"real human"` / `"connect me to ... sales manager"` before opt-out matching (fixing `ADV-04` routing).
 - **Rationale:** Drove live `v2` evaluation from `97.1% → 100.0%` score accuracy and `94.3% → 100.0%` routing correctness while retaining `100.0%` Hot-lead recall.
+
+---
+
+### DEC-014: Self-Contained FastAPI Demo Dashboard
+- **Status:** Accepted
+- **Decision:** Serve a zero-dependency single-page operational dashboard (`src/static/index.html`) directly from `GET /`, including one-click video demo presets (`Hot`, `Warm`, `Cold`, `Injection`, `Sensitive`, `Hinglish`, `Cross-Channel Duplicate`), replay idempotency testing, and live CRM/Handover/Outbox/Audit/DLQ views.
+- **Alternatives Considered:** Separate React/Vite frontend build.
+- **Rationale:** Keeps the demo reliable offline, eliminates frontend build steps for evaluators, and cleanly supports both the 3–5 minute video and 30-minute walkthrough.
