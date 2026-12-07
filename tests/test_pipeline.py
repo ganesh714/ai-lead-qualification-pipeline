@@ -48,11 +48,16 @@ def test_cross_channel_deduplication_and_idempotency(tmp_path):
     assert out1.lead.status == LeadStatus.FOLLOW_UP_SENT
     assert out1.outbox_message is not None
     assert "Google Meet or Microsoft Teams" in out1.outbox_message.body
+    assert len(out1.execution_trace) == 8
+    assert all(s.status == "completed" for s in out1.execution_trace)
 
     # Replay exact same Instagram webhook -> idempotent no-op
     replay = pipeline.process_instagram(ig_payload)
     assert replay.idempotent_replay is True
     assert replay.outbox_message is None
+    assert len(replay.execution_trace) == 8
+    assert replay.execution_trace[1].status == "short_circuited"
+    assert replay.execution_trace[4].status == "skipped"
     assert len(pipeline.crm.list_leads()) == 1
     assert len(pipeline.crm.list_outbox_messages()) == 1
 
@@ -118,6 +123,8 @@ def test_prompt_injection_and_sensitive_and_opt_out(tmp_path):
     assert sens.lead.status == LeadStatus.HANDED_OVER
     assert sens.lead.owner == "human-sales"
     assert sens.outbox_message is None
+    assert sens.execution_trace[3].status == "short_circuited"
+    assert sens.execution_trace[4].status == "skipped"
 
     # 2b. Explicit human handover phrasing overrides "stop bot" wording
     hum = pipeline.process_instagram(
@@ -278,11 +285,13 @@ def test_fastapi_endpoints_end_to_end(tmp_path, monkeypatch):
     assert resp.status_code == 200
     body = resp.json()
     lead_id = body["lead_id"]
+    assert len(body["execution_trace"]) == 8
 
     # Check dashboard, lead, no-reply conservative rescoring, close, and opt-out endpoints
     dash = client.get("/")
     assert dash.status_code == 200
     assert "Prewise Agentic AI Lead Automation" in dash.text
+    assert "Live Pipeline Execution Steps" in dash.text
     assert client.get(f"/leads/{lead_id}").status_code == 200
     no_reply = client.post(f"/leads/{lead_id}/no-reply")
     assert no_reply.status_code == 200

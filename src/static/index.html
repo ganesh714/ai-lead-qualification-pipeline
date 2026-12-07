@@ -156,6 +156,75 @@
       overflow: auto;
       font-size: 0.78rem;
     }
+    .trace-wrap {
+      margin-top: 12px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .trace-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .trace-list { display: flex; flex-direction: column; gap: 6px; }
+    .trace-step {
+      display: grid;
+      grid-template-columns: 16px 1fr auto;
+      gap: 8px;
+      align-items: start;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      font-size: 0.78rem;
+      opacity: 0.35;
+      transition: opacity 0.2s ease, border-color 0.2s ease;
+    }
+    .trace-step.visible { opacity: 1; }
+    .trace-step.s-running { opacity: 1; border-color: var(--accent); }
+    .trace-step.s-completed { border-color: rgba(34, 197, 94, 0.45); }
+    .trace-step.s-short_circuited { border-color: rgba(56, 189, 248, 0.5); }
+    .trace-step.s-warning, .trace-step.s-fallback { border-color: rgba(245, 158, 11, 0.55); }
+    .trace-step.s-skipped { opacity: 0.55; }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-top: 4px;
+      background: var(--cold);
+    }
+    .s-running .dot { background: var(--accent); animation: pulse 0.9s infinite; }
+    .s-completed .dot { background: var(--ok); }
+    .s-short_circuited .dot { background: var(--accent); }
+    .s-warning .dot, .s-fallback .dot { background: var(--warm); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .pill-mini {
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .s-completed .pill-mini { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .s-short_circuited .pill-mini { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .s-warning .pill-mini, .s-fallback .pill-mini { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    details.raw-json { margin-top: 8px; font-size: 0.76rem; color: var(--muted); }
+    details.raw-json pre {
+      margin-top: 6px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      max-height: 180px;
+      overflow: auto;
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
@@ -266,7 +335,19 @@
         <button onclick="submitLead(true)" title="Re-send exact same Event ID to verify idempotency">Replay Same ID</button>
       </div>
 
-      <div id="submitResult" class="result-box">Ready. Choose a preset or enter a custom payload and click Send Webhook.</div>
+      <div class="trace-wrap">
+        <div class="trace-head">
+          <strong>Live Pipeline Execution Steps</strong>
+          <span id="traceSummary">Ready</span>
+        </div>
+        <div id="traceList" class="trace-list">
+          <div class="muted">Choose a preset or enter a payload and click <strong>Send Webhook</strong> to watch all 8 pipeline stages execute.</div>
+        </div>
+      </div>
+      <details class="raw-json">
+        <summary>Raw Webhook JSON Response</summary>
+        <pre id="submitResult">No webhook sent yet.</pre>
+      </details>
     </section>
 
     <section class="card">
@@ -395,6 +476,54 @@
       document.getElementById("fText").value = p.text;
     }
 
+    const PIPELINE_STEP_NAMES = [
+      "1. Capture & Normalise",
+      "2. Idempotency Gate",
+      "3. Cross-Channel Dedup",
+      "4. Pre-LLM Guardrails",
+      "5. Gemini Extraction",
+      "6. Deterministic Scorer",
+      "7. State Machine & Routing",
+      "8. Audit Log & Idempotency"
+    ];
+
+    function renderRunningTrace() {
+      document.getElementById("traceSummary").textContent = "Executing...";
+      document.getElementById("traceList").innerHTML = PIPELINE_STEP_NAMES.map((name, i) => `
+        <div class="trace-step s-running" style="animation-delay:${i * 60}ms">
+          <span class="dot"></span>
+          <div><strong>${esc(name)}</strong><div class="muted">${i < 4 ? "Validating..." : "Waiting for Gemini / router..."}</div></div>
+          <span class="pill-mini">running</span>
+        </div>
+      `).join("");
+    }
+
+    async function renderCompletedTrace(data) {
+      const steps = data.execution_trace || [];
+      const badgeText = data.idempotent_replay
+        ? "Idempotent Replay"
+        : `${data.score || "-"} (${data.numeric_score ?? "-"}) -> ${data.status}`;
+      document.getElementById("traceSummary").textContent = badgeText;
+
+      const listEl = document.getElementById("traceList");
+      listEl.innerHTML = steps.map((s, idx) => `
+        <div class="trace-step s-${esc(s.status)}" id="tStep_${idx}">
+          <span class="dot"></span>
+          <div>
+            <strong>${esc(s.step)}</strong>
+            <div class="muted">${esc(s.detail)}</div>
+          </div>
+          <span class="pill-mini">${esc(s.status)}${s.duration_ms ? ` · ${s.duration_ms}ms` : ""}</span>
+        </div>
+      `).join("");
+
+      for (let i = 0; i < steps.length; i++) {
+        await new Promise(r => setTimeout(r, 75));
+        const el = document.getElementById(`tStep_${i}`);
+        if (el) el.classList.add("visible");
+      }
+    }
+
     async function submitLead(replaySame) {
       const box = document.getElementById("submitResult");
       const source = document.getElementById("fSource").value;
@@ -434,6 +563,7 @@
         lastPayload = { endpoint, payload };
       }
 
+      renderRunningTrace();
       box.textContent = "Processing lead through pipeline...";
       try {
         const res = await fetch(endpoint, {
@@ -443,8 +573,10 @@
         });
         const data = await res.json();
         box.textContent = JSON.stringify(data, null, 2);
-        await refreshAll();
+        await Promise.all([renderCompletedTrace(data), refreshAll()]);
       } catch (err) {
+        document.getElementById("traceSummary").textContent = "Failed";
+        document.getElementById("traceList").innerHTML = `<div class="muted">Request failed: ${esc(err)}</div>`;
         box.textContent = "Request failed: " + err;
       }
     }
