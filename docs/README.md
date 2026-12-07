@@ -8,7 +8,7 @@ This folder contains all project architecture notes, chronological design decisi
 |---|---|---|---|
 | [00-decisions-log.md](00-decisions-log.md) | Chronological log of project events, stack choices, trade-offs, and rubric alignment | Walkthrough preparation & README assumptions | Active |
 | [01-architecture-flow.md](01-architecture-flow.md) | End-to-end flow diagram, status state machine, and retry/DLQ failure paths | Deliverable 2: Workflow diagram | Skeleton |
-| [02-scoring-rubric.md](02-scoring-rubric.md) | Hot / Warm / Cold signal weights, thresholds, and confidence calibration | Deliverable 4: Scoring rubric | Skeleton |
+| [02-scoring-rubric.md](02-scoring-rubric.md) | Hot / Warm / Cold signal weights, thresholds, and confidence calibration | Deliverable 4: Scoring rubric | Complete |
 | [03-prompt-pack.md](03-prompt-pack.md) | Versioned prompts (`v1`, `v2`), Pydantic/JSON schemas, and injection defense notes | Deliverable 3: Prompt pack | Skeleton |
 | [04-mini-prd.md](04-mini-prd.md) | Target users, human-vs-AI boundaries, KPIs, and risk mitigation | Deliverable 6: Mini PRD | Skeleton |
 | [05-evaluation-report.md](05-evaluation-report.md) | 30+ synthetic lead dataset breakdown, confusion matrix, variant comparison, failure analysis | Deliverable 5: Evaluation report | Skeleton |

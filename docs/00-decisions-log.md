@@ -15,6 +15,8 @@ A chronological record of every architectural, product, and operational decision
 | 2026-12-07 · Step 1 | `DEC-005` | LLM Provider: Google Gemini (`gemini-2.5-flash`, Prompt v1 vs v2) | Accepted |
 | 2026-12-07 · Step 1 | `DEC-006` | Follow-up Delivery: Simulated Outbox table + structured logs | Accepted |
 | 2026-12-07 · Step 1 | `DEC-007` | Demo UI: FastAPI + Lightweight Web Dashboard | Accepted |
+| 2026-12-07 · Step 2 | `DEC-008` | Rubric weights (30/25/20/15/10), Hot >= 65, Low-Confidence < 0.60 | Accepted |
+| 2026-12-07 · Step 2 | `DEC-009` | Code-enforced status state machine + max 3 outbound messages/lead | Accepted |
 
 ---
 
@@ -77,3 +79,18 @@ A chronological record of every architectural, product, and operational decision
 - **Decision:** Serve a clean single-page web dashboard from FastAPI alongside the webhook/eval APIs to submit test leads (Instagram/Website), inspect CRM records, status transitions, outbox messages, human handover queue, audit logs, and DLQ.
 - **Alternatives Considered:** CLI + Swagger UI only.
 - **Rationale:** Makes the mandatory 3–5 minute demo video and 30-minute walkthrough immediately visual and earns bonus points without heavy frontend build tooling.
+
+---
+
+### DEC-008: Scoring Rubric Weights, Thresholds & Hot-Lead Recall Guardrail
+- **Status:** Accepted
+- **Decision:** Weight signals as Need (`30`) + Timeline (`25`) + Budget (`20`) + Decision-Maker (`15`) + Contact/Company (`10`) = `100`. Set `Hot >= 65`, `Warm = 35–64`, `Cold < 35`, and low-confidence human review at `confidence < 0.60`. Apply a disqualifier cap (`<= 25`) for students/spam/out-of-scope and a Hot-recall guardrail (`50–64` with `clear_in_scope + immediate`).
+- **Alternatives Considered:** Strict `Hot >= 75` threshold without recall guard.
+- **Rationale:** Services buyers on Instagram frequently omit formal budgets in message #1; setting `Hot >= 65` + protecting urgent in-scope leads preserves Hot-lead recall while the disqualifier cap stops students/spam from leaking into Warm/Hot.
+
+---
+
+### DEC-009: Code-Enforced State Machine & Outbound Rate Limit
+- **Status:** Accepted
+- **Decision:** Implement `ALLOWED_TRANSITIONS` in `src/state_machine.py` with `Opted-out` as a terminal state and a hard cap of `3` automated outbound messages per lead (`max_automated_messages=3`), plus max `2` clarifying questions per extraction via Pydantic validation.
+- **Rationale:** Satisfies mandatory requirements 4.1 & 4.2 deterministically in code rather than relying on LLM instruction adherence.

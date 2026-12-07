@@ -8,8 +8,8 @@ An end-to-end, reliable agentic workflow for a technology-services business to *
 
 ## Status
 
-- **Current Phase:** Step 1 complete — Project structure, documentation index, and decision log initialized.
-- **Upcoming:** Step 2 (Data schemas, code-enforced state machine, and scoring rubric) after confirming stack inputs.
+- **Current Phase:** Step 2 complete — Canonical Pydantic schemas, code-enforced state machine, deterministic scoring rubric, and unit tests implemented.
+- **Upcoming:** Step 3 (Core pipeline: normalization, deduplication, idempotency, Gemini extractor with retry/repair, SQLite CRM, routing, PII masking, DLQ, and FastAPI endpoints).
 
 ---
 
@@ -59,7 +59,7 @@ ai-lead-qualification-pipeline/
 |---|---|---|
 | Decision & Event Log | [docs/00-decisions-log.md](docs/00-decisions-log.md) | Active |
 | Workflow Diagram & State Machine | [docs/01-architecture-flow.md](docs/01-architecture-flow.md) | Skeleton |
-| Scoring Rubric (1-Page) | [docs/02-scoring-rubric.md](docs/02-scoring-rubric.md) | Skeleton |
+| Scoring Rubric (1-Page) | [docs/02-scoring-rubric.md](docs/02-scoring-rubric.md) | Complete |
 | Prompt Pack (Versioned) | [docs/03-prompt-pack.md](docs/03-prompt-pack.md) | Skeleton |
 | Mini PRD (1–2 Pages) | [docs/04-mini-prd.md](docs/04-mini-prd.md) | Skeleton |
 | Evaluation Report | [docs/05-evaluation-report.md](docs/05-evaluation-report.md) | Skeleton |
