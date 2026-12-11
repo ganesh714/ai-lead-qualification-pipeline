@@ -1,6 +1,38 @@
 # 01 · Architecture & Workflow Diagram (Deliverable 2)
 
-## 1. End-to-End Agentic Workflow (Sources, CRM, Scoring, Routing, Handover & Failure Paths)
+## 1. High-Level Flow (At a Glance)
+
+```text
+IG Webhook       ──┐
+                   ├──▶ Normalizer ──▶ Idempotency Key (IK) Check
+Website Webhook  ──┘                     ├── Yes ──▶ Return Cached Result
+                                         └── No  ──▶ Cross-Channel Deduplication (CCD)
+                                                       ├── Yes ──▶ Merge onto Existing Lead ──┐
+                                                       └── No  ──▶ Create New CRM Lead      ──┴──▶ Opt-Out & Safety Guard
+                                                                                                     ├── Opt-out / Sensitive ──▶ Stop / Human Handover
+                                                                                                     └── Pass ──▶ Extractor (Heart of Flow)
+                                                                                                                    └──▶ Score (Deterministic 0-100)
+                                                                                                                           └──▶ Routing (Book / Clarify / Follow-up / Park / Handover)
+```
+
+```mermaid
+flowchart LR
+    IG["IG Webhook"] --> NORM["Normalizer"]
+    WEB["Website Webhook"] --> NORM
+    NORM --> IK{"IK Check"}
+    IK -- Yes --> RET["Return Cached"]
+    IK -- No --> CCD{"Cross-Channel Dedup"}
+    CCD -- Yes --> MERGE["Merge Lead"] --> GUARD{"Opt-Out & Guard"}
+    CCD -- No --> NEWL["New Lead"] --> GUARD
+    GUARD -- "Opt-out / Sensitive" --> ESC["Stop / Handover"]
+    GUARD -- Pass --> EXT["Extractor (Heart of Flow)"]
+    EXT --> SCORE["Score (0-100)"]
+    SCORE --> ROUTE["Routing"]
+```
+
+---
+
+## 2. Detailed End-to-End Agentic Workflow (Failure Paths, Retries & DLQ)
 
 ```mermaid
 flowchart TD
@@ -48,7 +80,7 @@ flowchart TD
 
 ---
 
-## 2. Code-Enforced Lead Status State Machine (`src/state_machine.py`)
+## 3. Code-Enforced Lead Status State Machine (`src/state_machine.py`)
 
 Transitions are validated strictly in Python (`ALLOWED_TRANSITIONS`), raising `InvalidTransitionError` on any illegal jump. Prompts never control state changes.
 
@@ -84,7 +116,7 @@ stateDiagram-v2
 
 ---
 
-## 3. Reliability & Failure Paths Summary
+## 4. Reliability & Failure Paths Summary
 
 | Failure Mode | Code Mitigation (`src/extractor.py`, `src/crm.py`, `src/pipeline.py`) |
 |---|---|
