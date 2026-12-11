@@ -2,19 +2,6 @@
 
 ## 1. High-Level Flow (At a Glance)
 
-```text
-IG Webhook       ──┐
-                   ├──▶ Normalizer ──▶ Idempotency Key (IK) Check
-Website Webhook  ──┘                     ├── Yes ──▶ Return Cached Result
-                                         └── No  ──▶ Cross-Channel Deduplication (CCD)
-                                                       ├── Yes ──▶ Merge onto Existing Lead ──┐
-                                                       └── No  ──▶ Create New CRM Lead      ──┴──▶ Opt-Out & Safety Guard
-                                                                                                     ├── Opt-out / Sensitive ──▶ Stop / Human Handover
-                                                                                                     └── Pass ──▶ Extractor (Heart of Flow)
-                                                                                                                    └──▶ Score (Deterministic 0-100)
-                                                                                                                           └──▶ Routing (Book / Clarify / Follow-up / Park / Handover)
-```
-
 ```mermaid
 flowchart LR
     IG["IG Webhook"] --> NORM["Normalizer"]
@@ -25,7 +12,7 @@ flowchart LR
     CCD -- Yes --> MERGE["Merge Lead"] --> GUARD{"Opt-Out & Guard"}
     CCD -- No --> NEWL["New Lead"] --> GUARD
     GUARD -- "Opt-out / Sensitive" --> ESC["Stop / Handover"]
-    GUARD -- Pass --> EXT["Extractor (Heart of Flow)"]
+    GUARD -- Pass --> EXT["Extractor (AI)"]
     EXT --> SCORE["Score (0-100)"]
     SCORE --> ROUTE["Routing"]
 ```
